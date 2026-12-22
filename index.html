@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>崇禎紀年時辰鐘</title>
+
+<!-- Chrome 標準 PWA 與行動裝置支援 -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#121214">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="崇禎時辰鐘">
+
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    background-color: #121214;
+    color: #EAE6DF;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100svh;
+    padding: 1.5rem;
+    font-family: "Songti TC", "Noto Serif TC", "Yu Mincho", serif;
+    overflow: auto;
+  }
+  /* 直排三行容器：由右至左排列，支援響應式縮放 */
+  .vertical-clock {
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: clamp(1rem, 3vw, 1.8rem);
+    padding: clamp(1.5rem, 4vw, 2.5rem);
+    border: 1px solid rgba(212, 175, 55, 0.3);
+    background: radial-gradient(circle at center, #1C1C20 0%, #0E0E10 100%);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+  .line {
+    letter-spacing: 0.25em;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  /* 第一行（紀年）微調鎏金色 */
+  #line-year {
+    color: #D4AF37;
+    font-size: clamp(1.25rem, 3.2vh, 1.85rem);
+  }
+  /* 第二行（月日七曜）與第三行統一暖白色 */
+  #line-date {
+    color: #EAE6DF;
+    font-size: clamp(1.25rem, 3.2vh, 1.85rem);
+  }
+  /* 第三行（時辰）視覺重心，與日期統一色調 */
+  #line-time {
+    color: #EAE6DF;
+    font-size: clamp(1.45rem, 3.8vh, 2.2rem);
+    font-weight: bold;
+  }
+  /* 縱中橫：僅用於兩位數（如分鐘），維持橫向並排 */
+  .num {
+    text-combine-upright: all;
+    -webkit-text-combine: horizontal;
+    font-family: "Times New Roman", Georgia, serif;
+    letter-spacing: 0;
+    margin: 0.1em 0;
+  }
+  /* 三位數以上年份：取消縱中橫擠壓，保持直立清晰 */
+  .num-year {
+    text-combine-upright: none;
+    font-family: "Times New Roman", Georgia, serif;
+    letter-spacing: 0.05em;
+    margin: 0.1em 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="vertical-clock">
+  <div class="line" id="line-year"></div>
+  <div class="line" id="line-date"></div>
+  <div class="line" id="line-time"></div>
+</div>
+
+<script>
+  // ====== 顯示風格設定區 ======
+  const USE_CHINESE_NUMS = false;
+  const USE_CLASSICAL_DATE = true;
+  // 時辰前半/後半稱呼：採用直觀的「前」「後」
+  const HALF_LABELS = ["前", "後"];
+
+  const STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
+  const BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
+  const DIGITS = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+
+  const TRADITIONAL_MONTHS = [
+    "正月", "杏月", "桃月", "槐月", "蒲月", "荷月",
+    "巧月", "桂月", "菊月", "陽月", "冬月", "臘月"
+  ];
+
+  const SEVEN_LUMINARIES = [
+    "日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"
+  ];
+
+  function toChineseDigits(num) {
+    return String(num).split("").map(d => DIGITS[parseInt(d, 10)]).join("");
+  }
+
+  function toClassicalDay(day) {
+    if (day >= 1 && day <= 9) return "初" + DIGITS[day];
+    if (day === 10) return "初十";
+    if (day >= 11 && day <= 19) return "十" + DIGITS[day - 10];
+    if (day === 20) return "二十";
+    if (day >= 21 && day <= 29) return "廿" + DIGITS[day - 20];
+    if (day === 30) return "三十";
+    if (day === 31) return "卅一";
+    return toChineseDigits(day);
+  }
+
+  function toChineseMinute(min) {
+    if (min === 0) return "零零";
+    if (min < 10) return "零" + DIGITS[min];
+    const tens = Math.floor(min / 10);
+    const ones = min % 10;
+    const tensStr = tens === 1 ? "十" : DIGITS[tens] + "十";
+    return ones === 0 ? tensStr : tensStr + DIGITS[ones];
+  }
+
+  function formatYear(yearNum) {
+    if (USE_CHINESE_NUMS) {
+      return toChineseDigits(yearNum);
+    }
+    return `<span class="num-year">${yearNum}</span>`;
+  }
+
+  function formatMinute(min) {
+    if (USE_CHINESE_NUMS) {
+      return toChineseMinute(min);
+    }
+    const str = min < 10 ? "0" + min : String(min);
+    return `<span class="num">${str}</span>`;
+  }
+
+  let lastRenderKey = "";
+
+  function updateClock() {
+    // 自動依據使用者裝置的本地時區取得當前時間
+    const now = new Date();
+    const year = now.getFullYear();
+    const monthIndex = now.getMonth();
+    const day = now.getDate();
+    const weekdayIndex = now.getDay();
+    const hour = now.getHours();
+    const minute = now.getMinutes();
+
+    const currentKey = `${year}-${monthIndex}-${day}-${hour}-${minute}`;
+    if (currentKey === lastRenderKey) {
+      return;
+    }
+    lastRenderKey = currentKey;
+
+    // 1. 第一行：崇禎後 + 干支 + 年數 + 年
+    const czAfterYear = year - 1644;
+    const ganZhi = STEMS[(year - 4) % 10] + BRANCHES[(year - 4) % 12];
+    const line1 = `崇禎後${ganZhi}${formatYear(czAfterYear)}年`;
+
+    // 2. 第二行：傳統月名 + 古典日期 + 日 + 七曜
+    const monthName = TRADITIONAL_MONTHS[monthIndex];
+    const weekdayName = SEVEN_LUMINARIES[weekdayIndex];
+    const dayText = USE_CLASSICAL_DATE
+      ? toClassicalDay(day)
+      : `<span class="num">${day}</span>`;
+    const line2 = `${monthName}${dayText}日${weekdayName}`;
+
+    // 3. 第三行：地支時 + 前/後 + 分鐘 + 分
+    const branchIndex = Math.floor(((hour + 1) % 24) / 2);
+    const currentBranch = BRANCHES[branchIndex];
+    const half = (hour % 2 === 1) ? HALF_LABELS[0] : HALF_LABELS[1];
+    const line3 = `${currentBranch}時${half}${formatMinute(minute)}分`;
+
+    document.getElementById("line-year").innerHTML = line1;
+    document.getElementById("line-date").innerHTML = line2;
+    document.getElementById("line-time").innerHTML = line3;
+  }
+
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  // 註冊 Service Worker 以啟用 Chrome 標準 PWA 離線快取與安裝支援
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+</script>
+
+</body>
+</html>
