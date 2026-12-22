@@ -1,0 +1,18 @@
+{
+  "name": "崇禎紀年時辰鐘",
+  "short_name": "崇禎時辰鐘",
+  "description": "古典直排崇禎紀年與十二時辰電子鐘（UTC+8）",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121214",
+  "theme_color": "#121214",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
